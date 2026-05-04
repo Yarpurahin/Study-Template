@@ -1,29 +1,86 @@
+using System.Text.Json;
+using Study.LabWork2.Abstractions.Feature.Task2.DtoModels;
+using Study.LabWork2.Feature.Task2;
+using Xunit;
+using Assert = Xunit.Assert;
+
 namespace Study.LabWork2.UnitTests.Feature.Task2;
 
-[TestFixture]
 public sealed class SynchronousServerRequestAppTests
 {
-    // TODO: В тестах не используем прямое обращение к стороннему серверу.
-    // Вместо этого используем:
-    // 
-    // 1. МОК-ОБЪЕКТЫ (Mock) - для unit-тестирования:
-    //    - Moq Framework: var mockHttpClient = new Mock<HttpClient>();
-    //    - NSubstitute: var substitute = Substitute.For<IHttpClient>();
-    //    - FakeItEasy: A.Fake<IHttpClient>();
-    // 
-    // 2. ТЕСТОВЫЙ HTTP-КЛИЕНТ (TestHttpClient):
-    //    - TestServer из Microsoft.AspNetCore.TestHost
-    //    - WebApplicationFactory для интеграционных тестов
-    //    - HttpMessageHandler с предопределенными ответами
-    // 
-    // 3. ЛОКАЛЬНЫЙ ТЕСТОВЫЙ СЕРВЕР:
-    //    - WireMock.NET - эмуляция HTTP сервера с настраиваемыми ответами
-    //    - MockHttp - легковесный эмулятор HTTP
-    //    - HttpMock - имитация HTTP запросов
-    // 
-    // 4. ВНУТРЕННИЙ HTTP-ХЭНДЛЕР (FakeHttpMessageHandler):
-    //    - Создание своего обработчика с предопределенными ответами
-    //    - Использование DelegatingHandler для перехвата запросов
-    // 
-    // Примеры использования см. в классе TestHelpers ниже
+    [Fact]
+    public void ExecuteRequests_WithThreeCorrectServers_ReturnsThreeSuccessfulRequests()
+    {
+        var app = new SynchronousServerRequestApp();
+
+        ServerConfigDto[] servers =
+        {
+            new ServerConfigDto
+            {
+                Name = "Post 1",
+                Url = "https://jsonplaceholder.typicode.com/posts/1"
+            },
+            new ServerConfigDto
+            {
+                Name = "Post 2",
+                Url = "https://jsonplaceholder.typicode.com/posts/2"
+            },
+            new ServerConfigDto
+            {
+                Name = "Post 3",
+                Url = "https://jsonplaceholder.typicode.com/posts/3"
+            }
+        };
+
+        ExecutionResultDto<JsonElement> result = app.ExecuteRequests<JsonElement>(servers);
+
+        Assert.Equal("Synchronous", result.Version);
+        Assert.Equal(3, result.SuccessfulRequests);
+        Assert.Equal(0, result.FailedRequests);
+        Assert.Equal(3, result.Responses.Count);
+        Assert.True(result.TotalExecutionTime > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void ExecuteRequests_WithIncorrectServer_ReturnsFailedRequest()
+    {
+        var app = new SynchronousServerRequestApp();
+
+        ServerConfigDto[] servers =
+        {
+            new ServerConfigDto
+            {
+                Name = "Post 1",
+                Url = "https://jsonplaceholder.typicode.com/posts/1"
+            },
+            new ServerConfigDto
+            {
+                Name = "Incorrect server",
+                Url = "https://jsonplaceholder.typicode.com/incorrect-url"
+            },
+            new ServerConfigDto
+            {
+                Name = "Post 3",
+                Url = "https://jsonplaceholder.typicode.com/posts/3"
+            }
+        };
+
+        ExecutionResultDto<JsonElement> result = app.ExecuteRequests<JsonElement>(servers);
+
+        Assert.Equal("Synchronous", result.Version);
+        Assert.Equal(1, result.SuccessfulRequests);
+        Assert.Equal(1, result.FailedRequests);
+        Assert.Single(result.Responses);
+        Assert.True(result.TotalExecutionTime > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void ExecuteRequests_WithEmptyServersArray_ThrowsArgumentException()
+    {
+        var app = new SynchronousServerRequestApp();
+
+        ServerConfigDto[] servers = Array.Empty<ServerConfigDto>();
+
+        Assert.Throws<ArgumentException>(() => app.ExecuteRequests<JsonElement>(servers));
+    }
 }
